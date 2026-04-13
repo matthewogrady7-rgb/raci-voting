@@ -299,7 +299,14 @@ with tab_results:
                         suggestions.append(f"{p}→{actual}")
 
                 if change_count > 0:
-                    row[role] = f"{current} ⚡{change_count}"
+                    # Show who suggested what
+                    parts = []
+                    for p, pdata in votes.items():
+                        v = pdata.get("votes", {}).get(cell_key)
+                        if v:
+                            val = "—" if v == "(blank)" else v
+                            parts.append(f"{p}:{val}")
+                    row[role] = f"{current} → {', '.join(parts)}"
                 else:
                     row[role] = current
             table_rows.append(row)
