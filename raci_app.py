@@ -1,5 +1,5 @@
 """
-Interactive RACI Voting App — Softlines Roles & Responsibilities
+Interactive RACIE Voting App — Softlines Roles & Responsibilities
 Participants can vote on each cell and see live agreement/disagreement.
 
 Usage:
@@ -12,160 +12,125 @@ import json
 import os
 from datetime import datetime
 
-# ── RACI Data extracted from the spreadsheet ──────────────────
+# ── RACIE Data from "Expanded RACIE - UPDATED" tab ───────────
 
-ROLES = ["AVS", "VM", "ISM", "VC", "MVM", "TL", "Partner Teams"]
-RACI_OPTIONS = ["", "R", "A", "C", "I", "E", "RA", "RA C", "CE"]
+CORE_ROLES = ["AVS", "VM", "VC", "ISM", "Finance", "MVM", "TL"]
+RACI_OPTIONS = ["(agree)", "R", "A", "C", "I", "E", "RA", "RAE", "RI", "CE", "(blank)"]
 
 RACI_DATA = [
-    {"bucket": "Negotiations", "task": "Sourcing potential Vendors", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "", "MVM": "C", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Negotiations", "task": "Pitching AVS", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "", "MVM": "C", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "Negotiations", "task": "Signing Vendors to AVS", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "", "MVM": "C", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "AVS Launch", "task": "Creating SIM and approvals", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "", "MVM": "I", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "AVS Launch", "task": "Delivering Vendor Launch Plan", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "Planning", "task": "Building Category JBP", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "", "MVM": "C", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Planning", "task": "Building Vendor JBP", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Planning", "task": "Building VGP (JBP, input goals, executional plan)", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "I", "MVM": "I", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "Planning", "task": "Executing VGP (vendor facing delivery)", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "R", "MVM": "I", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "Negotiations", "task": "Managing AVN workstream", "owner": "VM",
-     "current": {"AVS": "I", "VM": "RA", "ISM": "", "VC": "", "MVM": "CE", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Negotiations", "task": "Negotiate trading terms", "owner": "VM",
-     "current": {"AVS": "I", "VM": "RA", "ISM": "", "VC": "", "MVM": "CE", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Negotiations", "task": "Negotiate terms of discounted buys", "owner": "VM",
-     "current": {"AVS": "R", "VM": "RA", "ISM": "C", "VC": "C", "MVM": "CE", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "Negotiations", "task": "Negotiate other spend (Deals, Marketing, Ads)", "owner": "VM",
-     "current": {"AVS": "R", "VM": "RA", "ISM": "", "VC": "", "MVM": "CE", "TL": "C", "Partner Teams": "Ads"}},
-    {"bucket": "Negotiations", "task": "Program pitches (Vine, Flex, BTR, DF)", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "I", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "Category level internal MBR/QBR", "owner": "VM",
-     "current": {"AVS": "C", "VM": "RA", "ISM": "", "VC": "", "MVM": "I", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "Vendor level internal QBR", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "C", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "External QBR", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "C", "MVM": "C", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "Internal WBR (Vendor level, ex profit)", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "I", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "Internal WBR (Category level)", "owner": "VM",
-     "current": {"AVS": "C", "VM": "RA", "ISM": "", "VC": "", "MVM": "I", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "External WBR", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "Deal Reporting", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "Ads Reporting", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": "Ads"}},
-    {"bucket": "Business Reporting", "task": "Stock Reporting (inc indent tracking)", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "C", "VC": "", "MVM": "I", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "Business Reporting", "task": "Ad hoc reporting", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Advertising", "task": "Sales and reporting", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": "Ads"}},
-    {"bucket": "Metric Management", "task": "Deep dive & analyse vendor metrics", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "", "MVM": "", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Metric Management", "task": "Work with vendors to improve metrics", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Metric Management", "task": "Proactively audit vendor metrics, WTS", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Metric Management", "task": "Audit category metrics", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "C", "MVM": "I", "TL": "", "Partner Teams": ""}},
-    {"bucket": "BAU", "task": "Weekly calls (WIPs)", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "BAU", "task": "Train and upskill vendors on VC", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "R", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "BAU", "task": "Dispute management (PPVs/PQVs)", "owner": "VM",
-     "current": {"AVS": "C", "VM": "RA", "ISM": "", "VC": "", "MVM": "E", "TL": "", "Partner Teams": "FinOps"}},
-    {"bucket": "ContraCOGS", "task": "Create and send CCOGS - deal funding", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "C", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "ContraCOGS", "task": "Other - Create and send CCOGS", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Selection", "task": "Secure new selection and negotiate holdouts", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "R", "ISM": "", "VC": "", "MVM": "CE", "TL": "C", "Partner Teams": ""}},
-    {"bucket": "Selection", "task": "Build out vendor level ranging", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Selection", "task": "Upload new selection", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "New Product Launch", "task": "Execute NPL", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "I", "Partner Teams": "CMM, Ads"}},
-    {"bucket": "New Product Launch", "task": "External Vendor reporting on NPL", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Catalogue Management", "task": "Fix incorrect data", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Catalogue Management", "task": "Resolve suppressions", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Catalogue Management", "task": "Proactively audit master catalogue", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "C", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Catalogue Management", "task": "A+ Content", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Catalogue Management", "task": "Broken Variations and IDQ", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Catalogue Management", "task": "Identify and merge duplicate ASINs", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Catalogue Management", "task": "Customer Returns Analysis", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": "CS"}},
-    {"bucket": "Operations/Buying", "task": "Phasing committed stock/range (Indenting)", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "C", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Operations/Buying", "task": "Execute LTSB/off-cycle buys", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "C", "VC": "C", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Operations/Buying", "task": "Forecasting and consumption tracking", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "C", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Operations/Buying", "task": "Audit inventory levels", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "C", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Operations/Buying", "task": "Negotiate additional stock", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "CE", "ISM": "C", "VC": "", "MVM": "", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Operations/Buying", "task": "Drive Ops initiative with vendors", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": "ISM/IVX"}},
-    {"bucket": "Operations/Buying", "task": "Forecasting audits and manual overrides", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "C", "VC": "", "MVM": "", "TL": "", "Partner Teams": "ISM/IVX"}},
-    {"bucket": "Operations/Buying", "task": "Audit availability and sourceability signals", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Operations/Buying", "task": "Buying Troubleshooting (PO/SC issues)", "owner": "VCP",
-     "current": {"AVS": "C", "VM": "", "ISM": "", "VC": "RA", "MVM": "", "TL": "", "Partner Teams": "ISM/IVX"}},
-    {"bucket": "Pricing", "task": "CPI management", "owner": "VM",
-     "current": {"AVS": "C", "VM": "RA", "ISM": "", "VC": "", "MVM": "E", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Pricing", "task": "Cost & list updates", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Pricing", "task": "Manage CMT mapping", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "C", "MVM": "", "TL": "", "Partner Teams": "Pricing SME"}},
-    {"bucket": "Pricing", "task": "Demand monitor Alerts/Andon", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "R", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Profitability", "task": "Deep dive profitability CTC", "owner": "VM",
-     "current": {"AVS": "R", "VM": "RA", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Profitability", "task": "Negotiate MCP, AON", "owner": "VM",
-     "current": {"AVS": "", "VM": "RA", "ISM": "", "VC": "", "MVM": "E", "TL": "I", "Partner Teams": ""}},
-    {"bucket": "Promotions", "task": "Recommend/source deals", "owner": "VM",
-     "current": {"AVS": "RA", "VM": "CE", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Promotions", "task": "Vendor Deal strategy", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Promotions", "task": "PAWS approval/review", "owner": "VM",
-     "current": {"AVS": "C", "VM": "RA", "ISM": "", "VC": "A", "MVM": "A", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Promotions", "task": "Deal execution", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Promotions", "task": "Plan multivendor activations and deals", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Promotions", "task": "Execute multivendor activations and deals", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": "CMM, Ads"}},
-    {"bucket": "Promotions", "task": "Deal Management (Readiness, CX, Suppressions)", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "", "TL": "", "Partner Teams": ""}},
-    {"bucket": "Merchandising", "task": "Vendor marketing plan", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "C", "ISM": "", "VC": "", "MVM": "I", "TL": "I", "Partner Teams": "CMM, Ads"}},
-    {"bucket": "Merchandising", "task": "Execute Activations, Marketing Events", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "", "MVM": "", "TL": "C", "Partner Teams": "CMM, Ads"}},
-    {"bucket": "CX", "task": "CX management", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "", "MVM": "", "TL": "C", "Partner Teams": "CMM"}},
-    {"bucket": "CX", "task": "CX deep dives", "owner": "AVS",
-     "current": {"AVS": "RA", "VM": "", "ISM": "", "VC": "C", "MVM": "", "TL": "", "Partner Teams": ""}},
+    # ── External Reporting (3) ──
+    {"bucket": "External Reporting", "task": "Manage customized vendor reporting and present in forums with KAM",
+     "current": {"AVS": "A", "VM": "I", "VC": "R", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "External Reporting", "task": "Own external metric deep-dives",
+     "current": {"AVS": "RA", "VM": "", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "External Reporting", "task": "Provide strategic vendor insights to Sr vendor stakeholders",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    # ── Catalog Management (3) ──
+    {"bucket": "Catalog Management", "task": "Own end-to-end catalog accuracy including item setup, images, and content",
+     "current": {"AVS": "RA", "VM": "", "VC": "R", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Catalog Management", "task": "Drive catalog improvement initiatives",
+     "current": {"AVS": "RA", "VM": "", "VC": "R", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Catalog Management", "task": "Approve cost/pricing-related catalog changes",
+     "current": {"AVS": "", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "I", "TL": ""}},
+    # ── Vendor Communication and Training (3) ──
+    {"bucket": "Vendor Communication and Training", "task": "Own vendor email management, weekly calls, and coordinate operational requests",
+     "current": {"AVS": "RA", "VM": "I", "VC": "R", "ISM": "", "Finance": "", "MVM": "", "TL": "I"}},
+    {"bucket": "Vendor Communication and Training", "task": "Train and upskill vendors on tools and processes",
+     "current": {"AVS": "RA", "VM": "I", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": "I"}},
+    {"bucket": "Vendor Communication and Training", "task": "Manage vendor onboarding (operational)",
+     "current": {"AVS": "RA", "VM": "I", "VC": "R", "ISM": "", "Finance": "", "MVM": "", "TL": "I"}},
+    # ── Pricing (4) ──
+    {"bucket": "Pricing", "task": "Own pricing strategy and decisions",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Pricing", "task": "Negotiate cost prices with vendors",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Pricing", "task": "Action inaccurate prices/CMT",
+     "current": {"AVS": "RA", "VM": "I", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Pricing", "task": "Ensure pricing competitiveness",
+     "current": {"AVS": "R", "VM": "A", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    # ── Profitability (4) ──
+    {"bucket": "Profitability", "task": "Own cohort P&L and profitability management",
+     "current": {"AVS": "", "VM": "RA", "VC": "", "ISM": "", "Finance": "I", "MVM": "I", "TL": ""}},
+    {"bucket": "Profitability", "task": "Drive margin improvement initiatives (not commercial negotiations)",
+     "current": {"AVS": "R", "VM": "A", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": "I"}},
+    {"bucket": "Profitability", "task": "Support profitability tracking and reporting",
+     "current": {"AVS": "R", "VM": "A", "VC": "R", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Profitability", "task": "Manage vendor funding and investments",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    # ── Contracts and Negotiations (3) ──
+    {"bucket": "Contracts and Negotiations", "task": "Sign and execute vendor contracts and trading agreements",
+     "current": {"AVS": "", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "I", "TL": "I"}},
+    {"bucket": "Contracts and Negotiations", "task": "Negotiate vendor terms including funding and investments",
+     "current": {"AVS": "", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "E", "TL": "I"}},
+    {"bucket": "Contracts and Negotiations", "task": "Own top-to-top vendor relationship management",
+     "current": {"AVS": "", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "C", "TL": "I"}},
+    # ── Selection / Ranging (4) ──
+    {"bucket": "Selection (Ranging & Selection Strategy)", "task": "Identify selection gaps, drive to unlock existing brand holdout selection",
+     "current": {"AVS": "RA", "VM": "RAE", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": "I"}},
+    {"bucket": "Selection (Ranging & Selection Strategy)", "task": "Manage catalogs",
+     "current": {"AVS": "RA", "VM": "", "VC": "R", "ISM": "", "Finance": "", "MVM": "", "TL": "I"}},
+    {"bucket": "Selection (Ranging & Selection Strategy)", "task": "Own category ranging strategy",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Selection (Ranging & Selection Strategy)", "task": "Negotiate holdout brands",
+     "current": {"AVS": "", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "E", "TL": ""}},
+    # ── Promotions (2) ──
+    {"bucket": "Promotions", "task": "Execute promotional deals and forecasting",
+     "current": {"AVS": "RA", "VM": "C", "VC": "", "ISM": "", "Finance": "I", "MVM": "", "TL": ""}},
+    {"bucket": "Promotions", "task": "Source and negotiate promotional funding",
+     "current": {"AVS": "RI", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    # ── Operations/Inventory Management (3) ──
+    {"bucket": "Operations/Inventory Management", "task": "Report and investigate operational issues, forecast tracking, and audit inventory",
+     "current": {"AVS": "RA", "VM": "I", "VC": "RA", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Operations/Inventory Management", "task": "Negotiate deal/new product/bulk buys",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Operations/Inventory Management", "task": "Indent cancellations, return negotiations, ensure communication mechanism",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "I", "Finance": "", "MVM": "E", "TL": "I"}},
+    # ── Indent Commitment (2) ──
+    {"bucket": "Indent Commitment", "task": "Decide indent budget and manage through Salesforce governance process, seasonal vs. core split",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "C", "Finance": "C", "MVM": "I", "TL": ""}},
+    {"bucket": "Indent Commitment", "task": "Allocate indent budget across indent range, decide color and size breakdown",
+     "current": {"AVS": "R", "VM": "A", "VC": "", "ISM": "C", "Finance": "", "MVM": "", "TL": ""}},
+    # ── Metric Management/Internal Reporting (4) ──
+    {"bucket": "Metric Management/Internal Reporting", "task": "Deep-dive metrics and provide recommendations",
+     "current": {"AVS": "RA", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Metric Management/Internal Reporting", "task": "Own internal WBR callouts (excl. profitability)",
+     "current": {"AVS": "RA", "VM": "I", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Metric Management/Internal Reporting", "task": "Own profitability-related metric callouts",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Metric Management/Internal Reporting", "task": "MFR/MBR commentary",
+     "current": {"AVS": "I", "VM": "RA", "VC": "", "ISM": "", "Finance": "I", "MVM": "I", "TL": ""}},
+    # ── Business Planning (2) ──
+    {"bucket": "Business Planning", "task": "Own category business plans and strategy",
+     "current": {"AVS": "", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "I", "TL": ""}},
+    {"bucket": "Business Planning", "task": "Lead JBP/AVN planning processes",
+     "current": {"AVS": "C", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "I", "TL": "I"}},
+    # ── Advertising & Marketing (3) ──
+    {"bucket": "Advertising & Marketing", "task": "Set advertising business objectives",
+     "current": {"AVS": "", "VM": "RA", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Advertising & Marketing", "task": "Support advertising campaigns guidance and monitor advertising readiness and performance",
+     "current": {"AVS": "RA", "VM": "E", "VC": "", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
+    {"bucket": "Advertising & Marketing", "task": "Coordinate marketing plans with vendors",
+     "current": {"AVS": "RA", "VM": "", "VC": "R", "ISM": "", "Finance": "", "MVM": "", "TL": ""}},
 ]
 
+# ── Team assignments: 13 buckets distributed across 4 teams ──
+BUCKET_TEAMS = {
+    "External Reporting": 1,
+    "Catalog Management": 1,
+    "Vendor Communication and Training": 1,
+    "Pricing": 2,
+    "Profitability": 2,
+    "Contracts and Negotiations": 2,
+    "Selection (Ranging & Selection Strategy)": 2,
+    "Promotions": 3,
+    "Operations/Inventory Management": 3,
+    "Indent Commitment": 3,
+    "Metric Management/Internal Reporting": 4,
+    "Business Planning": 4,
+    "Advertising & Marketing": 4,
+}
+
 VOTES_FILE = "raci_votes.json"
-CORE_ROLES = ["AVS", "VM", "ISM", "VC", "MVM", "TL"]
 
 
 def load_votes():
@@ -182,12 +147,11 @@ def save_votes(votes):
 
 # ── Streamlit App ─────────────────────────────────────────────
 
-st.set_page_config(page_title="SL RACI Voting", page_icon="📋", layout="wide")
+st.set_page_config(page_title="SL RACIE Voting", page_icon="📋", layout="wide")
 
-st.title("📋 Softlines RACI — Interactive Feedback")
-st.caption("Click any cell to vote on what you think the RACI assignment should be. Current assignments shown as defaults.")
+st.title("📋 Softlines RACIE — Interactive Feedback")
+st.caption("Vote on what you think the RACIE assignment should be. Current assignments shown as defaults.")
 
-# Participant name
 participant = st.text_input("Your name (so we can track who voted):", key="participant_name")
 
 if not participant:
@@ -196,7 +160,6 @@ if not participant:
 
 votes = load_votes()
 
-# Tabs for voting vs results
 tab_vote, tab_results, tab_export = st.tabs(["🗳️ Vote", "📊 Results", "📥 Export"])
 
 with tab_vote:
@@ -208,28 +171,24 @@ with tab_vote:
         buckets.setdefault(item["bucket"], []).append((i, item))
 
     for bucket, items in buckets.items():
-        with st.expander(f"**{bucket}** ({len(items)} tasks)", expanded=False):
+        team_num = BUCKET_TEAMS.get(bucket, "?")
+        with st.expander(f"🏷️ Team {team_num} — **{bucket}** ({len(items)} tasks)", expanded=False):
             for idx, item in items:
-                st.markdown(f"**{item['task']}** — *Owner: {item['owner']}*")
+                st.markdown(f"**{item['task']}**")
                 cols = st.columns(len(CORE_ROLES))
                 for j, role in enumerate(CORE_ROLES):
                     current = item["current"].get(role, "")
                     key = f"vote_{participant}_{idx}_{role}"
-
-                    # Find index of current value in options
-                    options = ["(agree)", "R", "A", "C", "I", "E", "RA", "CE", "(blank)"]
                     with cols[j]:
                         vote = st.selectbox(
                             role,
-                            options,
+                            RACI_OPTIONS,
                             index=0,
                             key=key,
                             label_visibility="visible",
                             help=f"Current: **{current or '—'}**"
                         )
-                        # Show current value as reference
                         st.caption(f"Now: {current or '—'}")
-
                 st.divider()
 
     if st.button("💾 Submit All Votes", type="primary"):
@@ -257,12 +216,10 @@ with tab_results:
     else:
         # ── Top-level metrics ──
         col_m1, col_m2, col_m3 = st.columns(3)
-        total_changes = sum(
-            len(pdata.get("votes", {})) for pdata in votes.values()
-        )
+        total_changes = sum(len(pdata.get("votes", {})) for pdata in votes.values())
         col_m1.metric("Participants", len(votes))
         col_m2.metric("Total Suggested Changes", total_changes)
-        col_m3.metric("Tasks in RACI", len(RACI_DATA))
+        col_m3.metric("Tasks in RACIE", len(RACI_DATA))
 
         st.markdown("**Who has voted:**")
         for p, pdata in votes.items():
@@ -272,60 +229,50 @@ with tab_results:
 
         st.divider()
 
-        # ── Heatmap table: rows = tasks, cols = roles, cells = vote counts ──
+        # ── Heatmap table ──
         st.subheader("Disagreement Heatmap")
-        st.caption("Cells highlighted 🔴 have the most suggested changes. Numbers show how many people want a different value.")
+        st.caption("Cells with → show who suggested a different value.")
 
-        # Build data for table
         import pandas as pd
 
         table_rows = []
         for idx, item in enumerate(RACI_DATA):
             row = {
+                "Team": BUCKET_TEAMS.get(item["bucket"], "?"),
                 "Bucket": item["bucket"],
                 "Task": item["task"],
-                "Owner": item["owner"],
             }
+            has_disagreement = False
             for role in CORE_ROLES:
                 cell_key = f"{idx}_{role}"
                 current = item["current"].get(role, "") or "—"
-                change_count = 0
-                suggestions = []
+                parts = []
                 for p, pdata in votes.items():
                     v = pdata.get("votes", {}).get(cell_key)
                     if v:
-                        change_count += 1
-                        actual = "—" if v == "(blank)" else v
-                        suggestions.append(f"{p}→{actual}")
-
-                if change_count > 0:
-                    # Show who suggested what
-                    parts = []
-                    for p, pdata in votes.items():
-                        v = pdata.get("votes", {}).get(cell_key)
-                        if v:
-                            val = "—" if v == "(blank)" else v
-                            parts.append(f"{p}:{val}")
+                        val = "—" if v == "(blank)" else v
+                        parts.append(f"{p}:{val}")
+                if parts:
                     row[role] = f"{current} → {', '.join(parts)}"
+                    has_disagreement = True
                 else:
                     row[role] = current
+            row["_has_disagreement"] = has_disagreement
             table_rows.append(row)
 
         df = pd.DataFrame(table_rows)
 
-        # Filter to only rows with changes
         filter_option = st.radio(
             "Show:", ["Only tasks with disagreements", "All tasks"],
             horizontal=True
         )
         if filter_option == "Only tasks with disagreements":
-            mask = df[CORE_ROLES].apply(lambda row: row.str.contains("⚡").any(), axis=1)
-            df_display = df[mask]
+            df_display = df[df["_has_disagreement"]].drop(columns=["_has_disagreement"])
         else:
-            df_display = df
+            df_display = df.drop(columns=["_has_disagreement"])
 
         if len(df_display) == 0:
-            st.success("Everyone agrees with the current RACI! 🎉")
+            st.success("Everyone agrees with the current RACIE! 🎉")
         else:
             st.dataframe(
                 df_display,
@@ -355,7 +302,6 @@ with tab_results:
                     if v:
                         actual = "" if v == "(blank)" else v
                         cell_votes.setdefault(actual, []).append(p)
-
                 if cell_votes:
                     suggestions_str = " | ".join(
                         f"**{val or '(blank)'}** ({', '.join(people)})"
@@ -399,7 +345,7 @@ with tab_export:
 
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(["Bucket", "Task", "Owner", "Role", "Current Value", "Voter", "Suggested Value"])
+        writer.writerow(["Team", "Bucket", "Task", "Role", "Current Value", "Voter", "Suggested Value"])
 
         for idx, item in enumerate(RACI_DATA):
             for role in CORE_ROLES:
@@ -409,7 +355,8 @@ with tab_export:
                     v = pdata.get("votes", {}).get(cell_key)
                     if v:
                         writer.writerow([
-                            item["bucket"], item["task"], item["owner"],
+                            BUCKET_TEAMS.get(item["bucket"], "?"),
+                            item["bucket"], item["task"],
                             role, current, p, "" if v == "(blank)" else v
                         ])
 
@@ -420,7 +367,6 @@ with tab_export:
             mime="text/csv",
         )
 
-        # Also offer full current state + votes as JSON
         st.download_button(
             "📥 Download Raw Votes (JSON)",
             json.dumps(votes, indent=2),
